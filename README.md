@@ -80,7 +80,7 @@ Real-time filtering helps you quickly find specific services by name, port, or p
 
 ```bash
 # Clone the repository
-git clone <repository-url>
+git clone https://github.com/BlommeJan/PortScanner
 cd PortScanner
 
 # Build and run
@@ -96,7 +96,7 @@ For full port scanning capabilities on Linux:
 
 ```bash
 # Clone the repository
-git clone <repository-url>
+git clone https://github.com/BlommeJan/PortScanner
 cd PortScanner
 
 # Build and run with host networking
