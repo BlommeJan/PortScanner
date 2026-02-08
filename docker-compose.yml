@@ -1,0 +1,17 @@
+# Default docker-compose: Docker-Only Mode (Windows / macOS)
+# Usage: docker compose up --build
+#
+# For Linux Full Host Mode, use:
+#   docker compose -f docker-compose.yml -f docker-compose.linux.yml up --build
+
+services:
+  portscanner:
+    build: .
+    container_name: portscanner
+    ports:
+      - "8000:8000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      - SCAN_MODE=auto
+    restart: unless-stopped

@@ -1,0 +1,8 @@
+# Linux override: Full Host Mode with host networking
+# Usage: docker compose -f docker-compose.yml -f docker-compose.linux.yml up --build
+
+services:
+  portscanner:
+    network_mode: host
+    environment:
+      - SCAN_MODE=full

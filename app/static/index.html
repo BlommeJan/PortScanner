@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Port Scanner — Local Services Dashboard</title>
+  <style>
+    /* ── Reset & Base ────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #0d1117;
+      --surface:    #161b22;
+      --border:     #30363d;
+      --text:       #e6edf3;
+      --text-dim:   #8b949e;
+      --accent:     #58a6ff;
+
+      --docker:     #58a6ff;
+      --docker-bg:  rgba(56, 139, 253, 0.08);
+      --node:       #d29922;
+      --node-bg:    rgba(210, 153, 34, 0.08);
+      --python:     #3fb950;
+      --python-bg:  rgba(63, 185, 80, 0.08);
+      --java:       #f47067;
+      --java-bg:    rgba(244, 112, 103, 0.08);
+      --system:     #8b949e;
+      --system-bg:  rgba(139, 148, 158, 0.05);
+
+      --radius:     8px;
+      --font:       -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+      --mono:       'SF Mono', SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* ── Layout ──────────────────────────────────────────────────── */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px 20px;
+    }
+
+    /* ── Header ──────────────────────────────────────────────────── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo svg {
+      width: 28px;
+      height: 28px;
+      color: var(--accent);
+    }
+
+    .logo h1 {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .scan-info {
+      font-size: 13px;
+      color: var(--text-dim);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      font-family: var(--font);
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn:hover {
+      background: #1c2129;
+      border-color: #484f58;
+    }
+
+    .btn:active {
+      background: #22272e;
+    }
+
+    .btn svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .btn.loading svg {
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* ── Mode Banner ─────────────────────────────────────────────── */
+    .mode-banner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      margin-bottom: 16px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      border: 1px solid;
+    }
+
+    .mode-banner.full {
+      background: rgba(63, 185, 80, 0.06);
+      border-color: rgba(63, 185, 80, 0.2);
+      color: #3fb950;
+    }
+
+    .mode-banner.docker-only {
+      background: rgba(210, 153, 34, 0.06);
+      border-color: rgba(210, 153, 34, 0.2);
+      color: #d29922;
+    }
+
+    .mode-banner svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    /* ── Stats Bar ───────────────────────────────────────────────── */
+    .stats {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .stat {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-dim);
+    }
+
+    .stat .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .stat .count {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* ── Controls ────────────────────────────────────────────────── */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .search-box {
+      flex: 1;
+      position: relative;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 15px;
+      height: 15px;
+      color: var(--text-dim);
+      pointer-events: none;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 8px 12px 8px 36px;
+      font-size: 13px;
+      font-family: var(--font);
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .search-box input::placeholder {
+      color: var(--text-dim);
+    }
+
+    .search-box input:focus {
+      border-color: var(--accent);
+    }
+
+    /* ── Table ───────────────────────────────────────────────────── */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      background: var(--surface);
+      padding: 10px 16px;
+      text-align: left;
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-dim);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+      transition: color 0.15s;
+    }
+
+    thead th:hover {
+      color: var(--text);
+    }
+
+    thead th .sort-icon {
+      display: inline-block;
+      margin-left: 4px;
+      opacity: 0.3;
+      transition: opacity 0.15s;
+    }
+
+    thead th.sorted .sort-icon {
+      opacity: 1;
+      color: var(--accent);
+    }
+
+    tbody tr {
+      border-left: 3px solid transparent;
+      transition: background 0.1s, border-color 0.1s;
+    }
+
+    tbody tr:not(:last-child) td {
+      border-bottom: 1px solid var(--border);
+    }
+
+    tbody tr.clickable {
+      cursor: pointer;
+    }
+
+    tbody tr:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    /* Source color coding via left border */
+    tbody tr.src-docker   { border-left-color: var(--docker); }
+    tbody tr.src-node     { border-left-color: var(--node); }
+    tbody tr.src-python   { border-left-color: var(--python); }
+    tbody tr.src-java     { border-left-color: var(--java); }
+    tbody tr.src-system   { border-left-color: var(--system); }
+
+    tbody tr.src-docker:hover   { background: var(--docker-bg); }
+    tbody tr.src-node:hover     { background: var(--node-bg); }
+    tbody tr.src-python:hover   { background: var(--python-bg); }
+    tbody tr.src-java:hover     { background: var(--java-bg); }
+    tbody tr.src-system:hover   { background: var(--system-bg); }
+
+    td {
+      padding: 10px 16px;
+      vertical-align: middle;
+    }
+
+    /* ── Cell content styles ─────────────────────────────────────── */
+    .port-cell {
+      font-family: var(--mono);
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--accent);
+    }
+
+    .service-cell {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .service-cell .favicon {
+      width: 16px;
+      height: 16px;
+      border-radius: 2px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .service-cell .name {
+      font-weight: 500;
+    }
+
+    .service-cell .title {
+      color: var(--text-dim);
+      font-size: 12px;
+      margin-left: 4px;
+    }
+
+    .protocol-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--mono);
+      border-radius: 4px;
+      background: rgba(255,255,255,0.06);
+      color: var(--text-dim);
+    }
+
+    .protocol-badge.http  { color: #3fb950; background: rgba(63,185,80,0.1); }
+    .protocol-badge.https { color: #58a6ff; background: rgba(56,139,253,0.1); }
+    .protocol-badge.ssh   { color: #f0883e; background: rgba(240,136,62,0.1); }
+
+    .source-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 4px;
+    }
+
+    .source-badge.docker  { color: var(--docker); background: var(--docker-bg); }
+    .source-badge.node    { color: var(--node); background: var(--node-bg); }
+    .source-badge.python  { color: var(--python); background: var(--python-bg); }
+    .source-badge.java    { color: var(--java); background: var(--java-bg); }
+    .source-badge.system  { color: var(--system); background: var(--system-bg); }
+    .source-badge.go      { color: #79c0ff; background: rgba(121,192,255,0.08); }
+    .source-badge.ruby    { color: #f47067; background: rgba(244,112,103,0.08); }
+
+    .status-cell {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #3fb950;
+      flex-shrink: 0;
+    }
+
+    .status-dot.running, .status-dot.active { background: #3fb950; }
+    .status-dot.stopped { background: #f85149; }
+
+    /* ── Empty / Loading / Error States ──────────────────────────── */
+    .state-box {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-dim);
+    }
+
+    .state-box svg {
+      width: 48px;
+      height: 48px;
+      margin-bottom: 16px;
+      opacity: 0.4;
+    }
+
+    .state-box h3 {
+      font-size: 16px;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .state-box p {
+      font-size: 13px;
+    }
+
+    .loading-pulse {
+      display: inline-block;
+      width: 40px;
+      height: 40px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 16px;
+    }
+
+    /* ── Tooltip ──────────────────────────────────────────────────── */
+    .image-tag {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-family: var(--mono);
+    }
+
+    /* ── Open-link icon ──────────────────────────────────────────── */
+    .open-icon {
+      width: 14px;
+      height: 14px;
+      color: var(--text-dim);
+      opacity: 0;
+      transition: opacity 0.15s;
+      flex-shrink: 0;
+    }
+
+    tr:hover .open-icon {
+      opacity: 1;
+    }
+
+    /* ── Responsive ──────────────────────────────────────────────── */
+    @media (max-width: 768px) {
+      .container { padding: 16px 12px; }
+      header { flex-direction: column; align-items: flex-start; }
+      td, th { padding: 8px 10px; }
+      .service-cell .title { display: none; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="12" y1="8" x2="12" y2="12"/>
+        <line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+      <h1>Port Scanner</h1>
+    </div>
+    <div class="header-right">
+      <span class="scan-info" id="scanInfo">Scanning...</span>
+      <button class="btn" id="refreshBtn" onclick="triggerScan(true)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 4 23 10 17 10"/>
+          <polyline points="1 20 1 14 7 14"/>
+          <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
+        </svg>
+        Refresh
+      </button>
+    </div>
+  </header>
+
+  <!-- Mode Banner -->
+  <div class="mode-banner" id="modeBanner" style="display:none">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"/>
+      <line x1="12" y1="16" x2="12" y2="12"/>
+      <line x1="12" y1="8" x2="12.01" y2="8"/>
+    </svg>
+    <span id="modeText"></span>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats" id="statsBar"></div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"/>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input type="text" id="filterInput" placeholder="Filter services..." oninput="applyFilter()">
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th data-key="port" class="sorted" onclick="sortBy('port')">
+            Port <span class="sort-icon">&#9650;</span>
+          </th>
+          <th data-key="service" onclick="sortBy('service')">
+            Service <span class="sort-icon">&#9650;</span>
+          </th>
+          <th data-key="protocol" onclick="sortBy('protocol')">
+            Protocol <span class="sort-icon">&#9650;</span>
+          </th>
+          <th data-key="source" onclick="sortBy('source')">
+            Source <span class="sort-icon">&#9650;</span>
+          </th>
+          <th data-key="status" onclick="sortBy('status')">
+            Status <span class="sort-icon">&#9650;</span>
+          </th>
+          <th style="width:30px"></th>
+        </tr>
+      </thead>
+      <tbody id="tableBody">
+        <tr>
+          <td colspan="6">
+            <div class="state-box">
+              <div class="loading-pulse"></div>
+              <h3>Scanning services...</h3>
+              <p>This may take a few seconds on first load.</p>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  // ── State ─────────────────────────────────────────────────────
+  let services = [];
+  let currentSort = { key: 'port', asc: true };
+  let filterText = '';
+  let mode = null;
+  let lastScanTime = 0;
+  let refreshInterval = null;
+
+  // ── Init ──────────────────────────────────────────────────────
+  document.addEventListener('DOMContentLoaded', () => {
+    fetchMode();
+    triggerScan(false);
+    refreshInterval = setInterval(() => triggerScan(false), 10000);
+    updateScanInfo();
+    setInterval(updateScanInfo, 1000);
+  });
+
+  // ── API Calls ─────────────────────────────────────────────────
+  async function fetchMode() {
+    try {
+      const res = await fetch('/api/mode');
+      mode = await res.json();
+      renderModeBanner();
+    } catch (e) {
+      console.error('Failed to fetch mode:', e);
+    }
+  }
+
+  async function triggerScan(force) {
+    const btn = document.getElementById('refreshBtn');
+    btn.classList.add('loading');
+    btn.disabled = true;
+
+    try {
+      const url = force ? '/api/scan?force=true' : '/api/scan';
+      const res = await fetch(url);
+      const data = await res.json();
+
+      if (data.mode) mode = data.mode;
+      services = data.services || [];
+      lastScanTime = data.scan_time || (Date.now() / 1000);
+
+      renderModeBanner();
+      renderStats();
+      renderTable();
+      updateScanInfo();
+    } catch (e) {
+      console.error('Scan failed:', e);
+      renderError();
+    } finally {
+      btn.classList.remove('loading');
+      btn.disabled = false;
+    }
+  }
+
+  // ── Rendering ─────────────────────────────────────────────────
+  function renderModeBanner() {
+    const banner = document.getElementById('modeBanner');
+    const text = document.getElementById('modeText');
+    if (!mode) return;
+
+    banner.style.display = 'flex';
+    banner.className = 'mode-banner ' + mode.mode;
+
+    if (mode.mode === 'full') {
+      text.textContent = 'Full Host Mode — ' + mode.description;
+    } else {
+      text.textContent = 'Docker-Only Mode — ' + mode.description;
+    }
+  }
+
+  function renderStats() {
+    const bar = document.getElementById('statsBar');
+    const counts = { total: services.length, docker: 0, node: 0, python: 0, system: 0, other: 0 };
+
+    for (const s of services) {
+      const src = normalizeSource(s.source);
+      if (src === 'docker') counts.docker++;
+      else if (src === 'node') counts.node++;
+      else if (src === 'python') counts.python++;
+      else if (src === 'system') counts.system++;
+      else counts.other++;
+    }
+
+    bar.innerHTML = `
+      <div class="stat">
+        <span class="count">${counts.total}</span> services found
+      </div>
+      ${counts.docker ? `<div class="stat"><span class="dot" style="background:var(--docker)"></span> <span class="count">${counts.docker}</span> Docker</div>` : ''}
+      ${counts.node ? `<div class="stat"><span class="dot" style="background:var(--node)"></span> <span class="count">${counts.node}</span> Node</div>` : ''}
+      ${counts.python ? `<div class="stat"><span class="dot" style="background:var(--python)"></span> <span class="count">${counts.python}</span> Python</div>` : ''}
+      ${counts.system ? `<div class="stat"><span class="dot" style="background:var(--system)"></span> <span class="count">${counts.system}</span> System</div>` : ''}
+      ${counts.other ? `<div class="stat"><span class="dot" style="background:#bc8cff"></span> <span class="count">${counts.other}</span> Other</div>` : ''}
+    `;
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('tableBody');
+    let list = getFilteredSorted();
+
+    if (list.length === 0) {
+      tbody.innerHTML = `
+        <tr><td colspan="6">
+          <div class="state-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/><path d="M8 15h8M9 9h.01M15 9h.01"/>
+            </svg>
+            <h3>${filterText ? 'No matching services' : 'No services detected'}</h3>
+            <p>${filterText ? 'Try a different search term.' : 'No open ports or running containers were found.'}</p>
+          </div>
+        </td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = list.map(s => {
+      const src = normalizeSource(s.source);
+      const isClickable = !!s.url;
+      const rowClass = `src-${src}${isClickable ? ' clickable' : ''}`;
+      const onclick = isClickable ? `onclick="window.open('${escHtml(s.url)}', '_blank')"` : '';
+
+      return `
+        <tr class="${rowClass}" ${onclick}>
+          <td><span class="port-cell">${s.port}</span></td>
+          <td>
+            <div class="service-cell">
+              ${s.favicon ? `<img class="favicon" src="${escHtml(s.favicon)}" onerror="this.style.display='none'" alt="">` : ''}
+              <span class="name">${escHtml(s.service)}</span>
+              ${s.title ? `<span class="title">— ${escHtml(s.title)}</span>` : ''}
+            </div>
+            ${s.image ? `<div class="image-tag">${escHtml(s.image)}</div>` : ''}
+          </td>
+          <td><span class="protocol-badge ${s.protocol.toLowerCase()}">${escHtml(s.protocol)}</span></td>
+          <td><span class="source-badge ${src}">${sourceLabel(src)}</span></td>
+          <td>
+            <div class="status-cell">
+              <span class="status-dot ${s.status}"></span>
+              ${escHtml(capitalize(s.status))}
+            </div>
+          </td>
+          <td>
+            ${isClickable ? `<svg class="open-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>` : ''}
+          </td>
+        </tr>`;
+    }).join('');
+  }
+
+  function renderError() {
+    const tbody = document.getElementById('tableBody');
+    tbody.innerHTML = `
+      <tr><td colspan="6">
+        <div class="state-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
+          </svg>
+          <h3>Scan Failed</h3>
+          <p>Could not reach the backend. Is the server running?</p>
+        </div>
+      </td></tr>`;
+  }
+
+  function updateScanInfo() {
+    const el = document.getElementById('scanInfo');
+    if (!lastScanTime) {
+      el.textContent = 'Scanning...';
+      return;
+    }
+    const ago = Math.floor(Date.now() / 1000 - lastScanTime);
+    if (ago < 2) el.textContent = `Last scan: just now`;
+    else if (ago < 60) el.textContent = `Last scan: ${ago}s ago`;
+    else el.textContent = `Last scan: ${Math.floor(ago / 60)}m ago`;
+  }
+
+  // ── Sorting ───────────────────────────────────────────────────
+  function sortBy(key) {
+    if (currentSort.key === key) {
+      currentSort.asc = !currentSort.asc;
+    } else {
+      currentSort.key = key;
+      currentSort.asc = true;
+    }
+
+    // Update header styles
+    document.querySelectorAll('thead th').forEach(th => {
+      th.classList.toggle('sorted', th.dataset.key === key);
+      const icon = th.querySelector('.sort-icon');
+      if (icon) icon.innerHTML = currentSort.asc ? '&#9650;' : '&#9660;';
+    });
+
+    renderTable();
+  }
+
+  function getFilteredSorted() {
+    let list = [...services];
+
+    // Filter
+    if (filterText) {
+      const q = filterText.toLowerCase();
+      list = list.filter(s =>
+        String(s.port).includes(q) ||
+        (s.service || '').toLowerCase().includes(q) ||
+        (s.protocol || '').toLowerCase().includes(q) ||
+        (s.source || '').toLowerCase().includes(q) ||
+        (s.title || '').toLowerCase().includes(q) ||
+        (s.image || '').toLowerCase().includes(q)
+      );
+    }
+
+    // Sort
+    const { key, asc } = currentSort;
+    list.sort((a, b) => {
+      let va = a[key] ?? '', vb = b[key] ?? '';
+      if (key === 'port') { va = Number(va); vb = Number(vb); }
+      else { va = String(va).toLowerCase(); vb = String(vb).toLowerCase(); }
+      if (va < vb) return asc ? -1 : 1;
+      if (va > vb) return asc ? 1 : -1;
+      return 0;
+    });
+
+    return list;
+  }
+
+  // ── Filter ────────────────────────────────────────────────────
+  function applyFilter() {
+    filterText = document.getElementById('filterInput').value.trim();
+    renderTable();
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────
+  function normalizeSource(src) {
+    if (!src) return 'system';
+    src = src.toLowerCase();
+    if (src === 'docker') return 'docker';
+    if (src === 'node' || src === 'npm') return 'node';
+    if (src === 'python') return 'python';
+    if (src === 'java') return 'java';
+    if (src === 'go') return 'go';
+    if (src === 'ruby') return 'ruby';
+    return 'system';
+  }
+
+  function sourceLabel(src) {
+    const labels = {
+      docker: 'Docker',
+      node: 'Node/NPM',
+      python: 'Python',
+      java: 'Java',
+      go: 'Go',
+      ruby: 'Ruby',
+      system: 'System',
+    };
+    return labels[src] || 'System';
+  }
+
+  function capitalize(s) {
+    if (!s) return '';
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  function escHtml(str) {
+    if (!str) return '';
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+</script>
+</body>
+</html>
